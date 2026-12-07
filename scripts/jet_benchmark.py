@@ -170,6 +170,12 @@ def main():
                     help="FedLion beta2 grid (lion-beta2)")
     ap.add_argument("--lion-wds", nargs="+", type=float,
                     help="FedLion weight-decay grid")
+    ap.add_argument("--fedavg-lrs", nargs="+", type=float,
+                    help="FedAvg learning-rate grid; lr and scalar-lr are kept equal")
+    ap.add_argument("--fedavg-betas", nargs="+", type=float,
+                    help="FedAvg beta1 grid (fed-beta)")
+    ap.add_argument("--fedavg-wds", nargs="+", type=float,
+                    help="FedAvg weight-decay grid")
     ap.add_argument("--gpu", required=True)
     ap.add_argument("--min-free-gb", type=int,
                     help="wait for this much free GPU memory before each run "
@@ -198,13 +204,21 @@ def main():
         a.lion_beta2s is not None,
         a.lion_wds is not None,
     ])
+    fedavg_grid_requested = any([
+        a.fedavg_lrs is not None,
+        a.fedavg_betas is not None,
+        a.fedavg_wds is not None,
+    ])
 
-    if fedmars_grid_requested and fedlion_grid_requested:
-        sys.exit("Use the FedMARS and FedLion grids in separate runs.")
+    if sum((fedmars_grid_requested, fedlion_grid_requested,
+            fedavg_grid_requested)) > 1:
+        sys.exit("Use the FedMARS, FedLion and FedAvg grids in separate runs.")
     if fedmars_grid_requested and methods is not None and any(m != "fedmars" for m in methods):
         sys.exit("FedMARS hyperparameter grids support --methods fedmars only")
     if fedlion_grid_requested and methods is not None and any(m != "fedlion" for m in methods):
         sys.exit("FedLion hyperparameter grids support --methods fedlion only")
+    if fedavg_grid_requested and methods is not None and any(m != "fedavg" for m in methods):
+        sys.exit("FedAvg hyperparameter grids support --methods fedavg only")
 
     muon_lrs = a.muon_lrs if a.muon_lrs is not None else [None]
     scalar_lrs = a.scalar_lrs if a.scalar_lrs is not None else [None]
@@ -215,6 +229,10 @@ def main():
     lion_betas = a.lion_betas if a.lion_betas is not None else [None]
     lion_beta2s = a.lion_beta2s if a.lion_beta2s is not None else [None]
     lion_wds = a.lion_wds if a.lion_wds is not None else [None]
+
+    fedavg_lrs = a.fedavg_lrs if a.fedavg_lrs is not None else [None]
+    fedavg_betas = a.fedavg_betas if a.fedavg_betas is not None else [None]
+    fedavg_wds = a.fedavg_wds if a.fedavg_wds is not None else [None]
 
     federated = ["fedavg", "scaffold", "fedlion", "fedmuon", "fedmars", "fedolion"]
     if a.suite == "headline":       # main table: natural split, each method at its
@@ -240,6 +258,8 @@ def main():
         sys.exit("FedMARS hyperparameter grids support --methods fedmars only")
     if fedlion_grid_requested and any(m != "fedlion" for m in methods):
         sys.exit("FedLion hyperparameter grids support --methods fedlion only")
+    if fedavg_grid_requested and any(m != "fedavg" for m in methods):
+        sys.exit("FedAvg hyperparameter grids support --methods fedavg only")
 
     def tuned_epochs(m):
         """The local-epoch count selected by the ladder on the reference split."""
@@ -256,10 +276,12 @@ def main():
         methods, splits, epochs, seeds, gammas, samplings,
         muon_lrs, scalar_lrs, muon_wds, fed_betas,
         lion_lrs, lion_betas, lion_beta2s, lion_wds,
+        fedavg_lrs, fedavg_betas, fedavg_wds,
     )
 
     for (m, sp, e, s, g, k, mlr, slr, muon_wd, fedmars_beta,
-         llr, lion_beta, lion_beta2, lion_wd) in grid:
+         llr, lion_beta, lion_beta2, lion_wd,
+         avg_lr, avg_beta, avg_wd) in grid:
         if a.suite in ("headline", "participation"):
             e = 1 if m.startswith("centralized") else tuned_epochs(m)
 
@@ -275,6 +297,15 @@ def main():
         # FedLion's beta1 is named fed_beta in the supplied YAML.
         if lion_beta is not None:
             overrides["fed_beta"] = lion_beta
+
+        # FedAvg is configured as a single-LR baseline: keep lr == scalar-lr.
+        if avg_lr is not None:
+            overrides["lr"] = avg_lr
+            overrides["scalar_lr"] = avg_lr
+        if avg_beta is not None:
+            overrides["fed_beta"] = avg_beta
+        if avg_wd is not None:
+            overrides["weight_decay"] = avg_wd
 
         hp_parts = []
         if mlr is not None:
@@ -293,6 +324,12 @@ def main():
             hp_parts.append(f"lb2{_tag_value(lion_beta2)}")
         if lion_wd is not None:
             hp_parts.append(f"lwd{_tag_value(lion_wd)}")
+        if avg_lr is not None:
+            hp_parts.append(f"alr{_tag_value(avg_lr)}")
+        if avg_beta is not None:
+            hp_parts.append(f"abeta{_tag_value(avg_beta)}")
+        if avg_wd is not None:
+            hp_parts.append(f"awd{_tag_value(avg_wd)}")
         hp_tag = "_" + "_".join(hp_parts) if hp_parts else ""
 
         tag = (f"{m}_E{e}" + (f"_K{k}" if k is not None else "") + f"_s{s}"
