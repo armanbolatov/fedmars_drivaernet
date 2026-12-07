@@ -176,6 +176,16 @@ def main():
                     help="FedAvg beta1 grid (fed-beta)")
     ap.add_argument("--fedavg-wds", nargs="+", type=float,
                     help="FedAvg weight-decay grid")
+
+    # FedOLion hyperparameter grid
+    ap.add_argument("--fedolion-muon-lrs", nargs="+", type=float,
+                    help="FedOLion matrix-parameter learning-rate grid (muon-lr)")
+    ap.add_argument("--fedolion-scalar-lrs", nargs="+", type=float,
+                    help="FedOLion scalar-parameter learning-rate grid")
+    ap.add_argument("--fedolion-betas", nargs="+", type=float,
+                    help="FedOLion beta grid (fed-beta)")
+    ap.add_argument("--fedolion-muon-wds", nargs="+", type=float,
+                    help="FedOLion matrix-parameter weight-decay grid (muon-wd)")
     ap.add_argument("--gpu", required=True)
     ap.add_argument("--min-free-gb", type=int,
                     help="wait for this much free GPU memory before each run "
@@ -209,16 +219,24 @@ def main():
         a.fedavg_betas is not None,
         a.fedavg_wds is not None,
     ])
+    fedolion_grid_requested = any([
+        a.fedolion_muon_lrs is not None,
+        a.fedolion_scalar_lrs is not None,
+        a.fedolion_betas is not None,
+        a.fedolion_muon_wds is not None,
+    ])
 
     if sum((fedmars_grid_requested, fedlion_grid_requested,
-            fedavg_grid_requested)) > 1:
-        sys.exit("Use the FedMARS, FedLion and FedAvg grids in separate runs.")
+            fedavg_grid_requested, fedolion_grid_requested)) > 1:
+        sys.exit("Use only one method-specific hyperparameter grid per run.")
     if fedmars_grid_requested and methods is not None and any(m != "fedmars" for m in methods):
         sys.exit("FedMARS hyperparameter grids support --methods fedmars only")
     if fedlion_grid_requested and methods is not None and any(m != "fedlion" for m in methods):
         sys.exit("FedLion hyperparameter grids support --methods fedlion only")
     if fedavg_grid_requested and methods is not None and any(m != "fedavg" for m in methods):
         sys.exit("FedAvg hyperparameter grids support --methods fedavg only")
+    if fedolion_grid_requested and methods is not None and any(m != "fedolion" for m in methods):
+        sys.exit("FedOLion hyperparameter grids support --methods fedolion only")
 
     muon_lrs = a.muon_lrs if a.muon_lrs is not None else [None]
     scalar_lrs = a.scalar_lrs if a.scalar_lrs is not None else [None]
@@ -233,6 +251,19 @@ def main():
     fedavg_lrs = a.fedavg_lrs if a.fedavg_lrs is not None else [None]
     fedavg_betas = a.fedavg_betas if a.fedavg_betas is not None else [None]
     fedavg_wds = a.fedavg_wds if a.fedavg_wds is not None else [None]
+
+    fedolion_muon_lrs = (
+        a.fedolion_muon_lrs if a.fedolion_muon_lrs is not None else [None]
+    )
+    fedolion_scalar_lrs = (
+        a.fedolion_scalar_lrs if a.fedolion_scalar_lrs is not None else [None]
+    )
+    fedolion_betas = (
+        a.fedolion_betas if a.fedolion_betas is not None else [None]
+    )
+    fedolion_muon_wds = (
+        a.fedolion_muon_wds if a.fedolion_muon_wds is not None else [None]
+    )
 
     federated = ["fedavg", "scaffold", "fedlion", "fedmuon", "fedmars", "fedolion"]
     if a.suite == "headline":       # main table: natural split, each method at its
@@ -260,6 +291,8 @@ def main():
         sys.exit("FedLion hyperparameter grids support --methods fedlion only")
     if fedavg_grid_requested and any(m != "fedavg" for m in methods):
         sys.exit("FedAvg hyperparameter grids support --methods fedavg only")
+    if fedolion_grid_requested and any(m != "fedolion" for m in methods):
+        sys.exit("FedOLion hyperparameter grids support --methods fedolion only")
 
     def tuned_epochs(m):
         """The local-epoch count selected by the ladder on the reference split."""
@@ -277,11 +310,14 @@ def main():
         muon_lrs, scalar_lrs, muon_wds, fed_betas,
         lion_lrs, lion_betas, lion_beta2s, lion_wds,
         fedavg_lrs, fedavg_betas, fedavg_wds,
+        fedolion_muon_lrs, fedolion_scalar_lrs,
+        fedolion_betas, fedolion_muon_wds,
     )
 
     for (m, sp, e, s, g, k, mlr, slr, muon_wd, fedmars_beta,
          llr, lion_beta, lion_beta2, lion_wd,
-         avg_lr, avg_beta, avg_wd) in grid:
+         avg_lr, avg_beta, avg_wd,
+         ol_muon_lr, ol_scalar_lr, ol_beta, ol_muon_wd) in grid:
         if a.suite in ("headline", "participation"):
             e = 1 if m.startswith("centralized") else tuned_epochs(m)
 
@@ -307,6 +343,16 @@ def main():
         if avg_wd is not None:
             overrides["weight_decay"] = avg_wd
 
+        # FedOLion uses its own matrix/scalar learning rates and muon weight decay.
+        if ol_muon_lr is not None:
+            overrides["muon_lr"] = ol_muon_lr
+        if ol_scalar_lr is not None:
+            overrides["scalar_lr"] = ol_scalar_lr
+        if ol_beta is not None:
+            overrides["fed_beta"] = ol_beta
+        if ol_muon_wd is not None:
+            overrides["muon_wd"] = ol_muon_wd
+
         hp_parts = []
         if mlr is not None:
             hp_parts.append(f"mlr{_tag_value(mlr)}")
@@ -330,6 +376,14 @@ def main():
             hp_parts.append(f"abeta{_tag_value(avg_beta)}")
         if avg_wd is not None:
             hp_parts.append(f"awd{_tag_value(avg_wd)}")
+        if ol_muon_lr is not None:
+            hp_parts.append(f"olmlr{_tag_value(ol_muon_lr)}")
+        if ol_scalar_lr is not None:
+            hp_parts.append(f"olslr{_tag_value(ol_scalar_lr)}")
+        if ol_beta is not None:
+            hp_parts.append(f"olbeta{_tag_value(ol_beta)}")
+        if ol_muon_wd is not None:
+            hp_parts.append(f"olmwd{_tag_value(ol_muon_wd)}")
         hp_tag = "_" + "_".join(hp_parts) if hp_parts else ""
 
         tag = (f"{m}_E{e}" + (f"_K{k}" if k is not None else "") + f"_s{s}"
