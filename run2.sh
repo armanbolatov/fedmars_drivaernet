@@ -1,14 +1,13 @@
-HYDRA_FULL_ERROR=1 nohup python3 scripts/jet_benchmark.py \
-    --methods fedlion \
+HYDRA_FULL_ERROR=1 nohup python3 scripts/jet_benchmark_fedavg.py \
+    --methods fedavg \
     --splits single_class \
     --local-epochs 2 4 \
-    --seeds 42 123 \
-    --lion-lrs 0.0001 0.0002 0.0003 0.0004 0.0005 \
-    --lion-betas 0.8 0.9 \
-    --lion-beta2s 0.95 \
-    --lion-wds 0.005 0.01 0.05 \
+    --seeds 42 \
+    --fedavg-lrs 0.0003 0.0005 0.0007 0.001 0.0015 \
+    --fedavg-betas 0.6 0.7 0.8 \
+    --fedavg-wds 0.005 0.01 \
     --setting proxy \
     --model omniarch \
-    --run-folder fedlion_search \
+    --run-folder fedavg_search \
     --gpu 0 --slots 5 \
-    > jet_fedlion_tune.txt 2>&1 &
+    > jet_fedavg_tune.txt 2>&1 &
