@@ -1,4 +1,4 @@
-HYDRA_FULL_ERROR=1 nohup python3 scripts/jet_benchmark_fedavg.py \
+HYDRA_FULL_ERROR=1 nohup python3 scripts/jet_benchmark.py \
     --methods fedavg \
     --splits single_class \
     --local-epochs 2 4 \
