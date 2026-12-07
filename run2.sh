@@ -9,5 +9,5 @@ HYDRA_FULL_ERROR=1 nohup python3 scripts/jet_benchmark_fedavg.py \
     --setting proxy \
     --model omniarch \
     --run-folder fedavg_search \
-    --gpu 0 --slots 5 \
-    > jet_fedavg_tune.txt 2>&1 &
+    --gpu 2 --slots 1 \
+    > jet_fedavg_tune_1.txt 2>&1 &
