@@ -1,14 +1,14 @@
 HYDRA_FULL_ERROR=1 nohup python3 scripts/jet_benchmark.py \
-    --methods fedmars \
-    --splits single_class dirichlet_0.5 dirichlet_10 dirichlet_1000 \
-    --local-epochs 16 \
-    --seeds 42 123 456 \
-    --muon-lrs 0.005 \
-    --scalar-lrs 0.0001 \
-    --muon-wds 0.01 \
-    --fed-betas 0.9 \
+    --methods fedolion \
+    --splits single_class \
+    --local-epochs 2 \
+    --seeds 42 \
+    --fedolion-muon-lrs 0.0005 0.001 0.002 \
+    --fedolion-scalar-lrs 0.000001 0.000003 0.00001 \
+    --fedolion-betas 0.9 0.95 0.99 \
+    --fedolion-muon-wds 0.05 0.1 \
     --setting proxy \
     --model omniarch \
-    --run-folder tuned_fedmars \
-    --gpu 2 \
-    > jet_fedmars1.txt 2>&1 &
+    --run-folder fedolion_search \
+    --gpu 1 --slots 1 \
+    > jet_fedolion_tune_1.txt 2>&1 &
